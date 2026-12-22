@@ -218,7 +218,7 @@ function vistaControl() {
     <div class="card"><div class="card-b" style="padding-top:4px">
     ${cs.length ? `<table class="ctl-table"><thead><tr><th>Empleador</th><th>Recibos</th><th>Confirm.</th><th>F931 y comp.</th></tr></thead><tbody>${filas}</tbody></table>`
       : `<div class="empty">No hay empleadores todavía.</div>`}
-    <div class="row" style="margin-top:10px">${cs.length ? '<button class="btn sm primary" data-act="tildar-mes">✓ Tildar mes completo</button>' : ''}<button class="btn sm" data-act="nuevo-cli">+ Agregar empleador</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" data-act="nuevo-cli">+ Agregar empleador</button></div>
     </div></div>`;
 }
 
@@ -465,28 +465,6 @@ async function editarRec(r) {
   save(); render();
 }
 
-// Tilda de una vez el mes visible para los empleadores elegidos. Sólo agrega tildes, nunca saca.
-async function tildarMes() {
-  const p = periodo;
-  const opcion = (name, label, marcado) => `<label class="opcion"><input type="checkbox" class="tick" name="${name}" ${marcado ? 'checked' : ''}><span>${label}</span></label>`;
-  const r = await dialogo(`Tildar ${nombrePeriodo(p)}`, `
-    <p class="small muted">Marca a los empleados como liquidados. Destildá los empleadores que todavía no están. Los tildes que ya tenés no se tocan.</p>
-    ${db.clientes.map(c => opcion('cli_' + c.id, esc(c.nombre), c.convenio !== 'DOMESTICOS')).join('')}
-    <p class="small muted">Columnas del control a tildar para esos empleadores:</p>
-    ${opcion('recibos', 'Recibos', true)}${opcion('confirmado', 'Confirmado', false)}${opcion('f931', 'F931 y comprobantes', false)}`, { ok: 'Tildar' });
-  if (!r) return;
-  let n = 0;
-  for (const c of db.clientes) {
-    if (!r.datos['cli_' + c.id]) continue;
-    for (const col of ['recibos', 'confirmado', 'f931']) if (r.datos[col]) ctl(c.id, p, true)[col] = true;
-    for (const e of empsDe(c.id)) {
-      if (!activoEn(e, p) || nov(e.id, p).hecho) continue;
-      nov(e.id, p, true).hecho = true; n++;
-    }
-  }
-  save(); render(); toast(`${n} empleado${n === 1 ? '' : 's'} tildado${n === 1 ? '' : 's'}`);
-}
-
 async function cargarSemilla() {
   if (db && !confirm('Esto reemplaza los datos actuales de este dispositivo por los de agosto 2026. ¿Seguir?')) return;
   const r = await dialogo('Cargar datos agosto 2026', `<p class="small muted">Los datos de los recibos están cifrados. Ingresá la contraseña.</p>
@@ -537,7 +515,6 @@ document.addEventListener('click', async ev => {
   else if (act === 'vacio') { db = vacio(); save(); tab = 'empleados'; render(); }
   else if (act === 'borrar-todo') { if (confirm('¿Borrar TODOS los datos de este dispositivo? Exportá un respaldo antes.')) { localStorage.removeItem(KEY); db = null; render(); } }
   else if (act === 'nuevo-cli') editarCliente();
-  else if (act === 'tildar-mes') tildarMes();
   else if (act === 'edit-cli') editarCliente(db.clientes.find(c => c.id === id));
   else if (act === 'nuevo-emp') editarEmpleado(null, id);
   else if (act === 'edit-emp') editarEmpleado(db.empleados.find(e => e.id === id));
